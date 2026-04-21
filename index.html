@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lernkarten">
+<meta name="theme-color" content="#0f0f13">
+<title>Lernkarten</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a22;
+    --surface2: #22222e;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #f0f0f5;
+    --muted: rgba(240,240,245,0.45);
+    --accent: #7c6af7;
+    --accent2: #a594f9;
+    --accent-glow: rgba(124,106,247,0.2);
+    --green: #4ade80;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; }
+
+  #app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* NAV */
+  nav { display: flex; justify-content: space-around; align-items: center; padding: 10px 0 max(10px, env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); flex-shrink: 0; }
+  .nav-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 10px; cursor: pointer; padding: 4px 20px; transition: color .2s; }
+  .nav-btn.active { color: var(--accent2); }
+  .nav-btn svg { width: 22px; height: 22px; }
+
+  /* PAGES */
+  .page { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; display: none; flex-direction: column; }
+  .page.active { display: flex; }
+
+  /* HEADER */
+  .page-header { padding: max(52px, calc(env(safe-area-inset-top) + 16px)) 20px 16px; flex-shrink: 0; }
+  .page-title { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+  .page-subtitle { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+  /* DECKS */
+  .deck-grid { padding: 8px 20px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .deck-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; display: flex; align-items: center; gap: 14px; cursor: pointer; transition: border-color .2s, background .2s; }
+  .deck-card:active { background: var(--surface2); border-color: var(--border2); }
+  .deck-icon { width: 48px; height: 48px; border-radius: 12px; background: var(--accent-glow); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  .deck-info { flex: 1; min-width: 0; }
+  .deck-name { font-family: 'Syne', sans-serif; font-weight: 600; font-size: 15px; }
+  .deck-count { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .deck-arrow { color: var(--muted); }
+  .deck-progress { height: 3px; background: var(--border); border-radius: 99px; margin-top: 10px; overflow: hidden; }
+  .deck-progress-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width .4s; }
+
+  /* ADD DECK BTN */
+  .add-deck-btn { margin: 0 20px 12px; background: none; border: 1px dashed var(--border2); border-radius: var(--radius); padding: 16px; display: flex; align-items: center; gap: 10px; color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 14px; cursor: pointer; transition: border-color .2s, color .2s; width: calc(100% - 40px); }
+  .add-deck-btn:active { border-color: var(--accent); color: var(--accent2); }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; display: flex; flex-direction: column; justify-content: flex-end; backdrop-filter: blur(4px); }
+  .modal { background: var(--surface); border-radius: 24px 24px 0 0; padding: 24px 20px max(24px, env(safe-area-inset-bottom)); max-height: 92vh; overflow-y: auto; }
+  .modal-handle { width: 36px; height: 4px; background: var(--border2); border-radius: 99px; margin: 0 auto 20px; }
+  .modal-title { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; margin-bottom: 20px; }
+  .modal-hidden { display: none !important; }
+
+  /* INPUTS */
+  input, textarea { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px; padding: 12px 14px; width: 100%; outline: none; transition: border-color .2s; }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  textarea { min-height: 100px; resize: none; }
+  label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; display: block; margin-bottom: 6px; }
+  .field { margin-bottom: 16px; }
+
+  /* BUTTONS */
+  .btn { width: 100%; padding: 14px; border-radius: var(--radius-sm); border: none; font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity .15s, transform .1s; }
+  .btn:active { opacity: .8; transform: scale(0.98); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-secondary { background: var(--surface2); color: var(--text); margin-top: 10px; }
+  .btn-danger { background: rgba(248,113,113,0.15); color: var(--red); margin-top: 10px; }
+
+  /* LEARN VIEW */
+  #learn-view { position: fixed; inset: 0; background: var(--bg); z-index: 50; display: none; flex-direction: column; }
+  #learn-view.active { display: flex; }
+  .learn-header { display: flex; align-items: center; padding: max(52px, calc(env(safe-area-inset-top) + 16px)) 20px 16px; gap: 12px; flex-shrink: 0; }
+  .back-btn { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 14px; padding: 8px 14px; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+  .learn-title { font-family: 'Syne', sans-serif; font-size: 17px; font-weight: 700; flex: 1; }
+  .progress-bar { height: 3px; background: var(--border); margin: 0 20px; border-radius: 99px; flex-shrink: 0; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
+  .card-counter { text-align: center; font-size: 13px; color: var(--muted); padding: 10px 0; flex-shrink: 0; }
+
+  /* FLASHCARD */
+  .card-area { flex: 1; padding: 16px 20px; display: flex; flex-direction: column; }
+  .flashcard-wrap { flex: 1; perspective: 1000px; }
+  .flashcard { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.4,0,.2,1); cursor: pointer; }
+  .flashcard.flipped { transform: rotateY(180deg); }
+  .card-face { position: absolute; inset: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 24px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .card-face.back { transform: rotateY(180deg); background: var(--surface2); }
+  .card-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin-bottom: 16px; }
+  .card-text { font-family: 'Syne', sans-serif; font-size: clamp(16px, 4vw, 22px); font-weight: 600; text-align: center; line-height: 1.45; color: var(--text); }
+  .card-tap-hint { font-size: 11px; color: var(--muted); margin-top: 20px; }
+
+  /* ANSWER BUTTONS */
+  .answer-btns { display: flex; gap: 12px; padding: 16px 20px max(20px, calc(env(safe-area-inset-bottom) + 16px)); flex-shrink: 0; }
+  .ans-btn { flex: 1; padding: 14px; border-radius: var(--radius-sm); border: none; font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: transform .1s, opacity .15s; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .ans-btn:active { transform: scale(0.96); opacity: .85; }
+  .ans-btn-wrong { background: rgba(248,113,113,0.15); color: var(--red); }
+  .ans-btn-hard { background: rgba(251,191,36,0.15); color: var(--amber); }
+  .ans-btn-easy { background: rgba(74,222,128,0.15); color: var(--green); }
+  .ans-btn span { font-size: 18px; }
+
+  /* DONE SCREEN */
+  .done-screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; text-align: center; }
+  .done-emoji { font-size: 64px; margin-bottom: 20px; }
+  .done-title { font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+  .done-sub { font-size: 14px; color: var(--muted); margin-bottom: 32px; line-height: 1.5; }
+  .done-stats { display: flex; gap: 16px; margin-bottom: 32px; }
+  .done-stat { flex: 1; background: var(--surface); border-radius: var(--radius-sm); padding: 14px 10px; border: 1px solid var(--border); }
+  .done-stat-n { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 700; }
+  .done-stat-l { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* IMPORT TAB */
+  .import-section { padding: 0 20px 20px; }
+  .upload-zone { border: 1.5px dashed var(--border2); border-radius: var(--radius); padding: 32px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; transition: border-color .2s, background .2s; text-align: center; }
+  .upload-zone:active { background: var(--surface); border-color: var(--accent); }
+  .upload-icon { font-size: 36px; }
+  .upload-text { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 600; }
+  .upload-sub { font-size: 12px; color: var(--muted); }
+  #file-input { display: none; }
+  .analyzing-box { background: var(--surface); border-radius: var(--radius); padding: 20px; display: flex; align-items: center; gap: 14px; border: 1px solid var(--border); }
+  .spinner { width: 24px; height: 24px; border: 2.5px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .analyzing-text { font-size: 14px; }
+  .analyzing-text span { color: var(--muted); font-size: 12px; display: block; margin-top: 2px; }
+  .preview-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; max-height: 300px; overflow-y: auto; }
+  .preview-card { background: var(--surface2); border-radius: var(--radius-sm); padding: 14px; border: 1px solid var(--border); }
+  .preview-q { font-size: 13px; font-weight: 500; }
+  .preview-a { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  /* EDIT CARDS TAB */
+  .cards-list { padding: 0 20px 24px; display: flex; flex-direction: column; gap: 10px; }
+  .card-item { background: var(--surface); border-radius: var(--radius-sm); padding: 14px 16px; border: 1px solid var(--border); display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+  .card-item-content { flex: 1; min-width: 0; }
+  .card-item-q { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-item-a { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-item-del { background: none; border: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 2px 4px; flex-shrink: 0; }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-text { font-size: 14px; }
+
+  /* SEGMENT */
+  .segment { display: flex; background: var(--surface); border-radius: var(--radius-sm); padding: 3px; margin: 0 20px 16px; }
+  .seg-btn { flex: 1; padding: 8px; border-radius: 7px; border: none; background: none; color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 13px; cursor: pointer; transition: all .2s; }
+  .seg-btn.active { background: var(--surface2); color: var(--text); }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: calc(80px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%) translateY(20px); background: var(--surface2); border: 1px solid var(--border2); border-radius: 99px; padding: 10px 20px; font-size: 13px; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; white-space: nowrap; z-index: 200; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* API KEY NOTE */
+  .api-note { background: rgba(124,106,247,0.1); border: 1px solid rgba(124,106,247,0.3); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 12px; color: var(--accent2); margin: 0 20px 16px; line-height: 1.5; }
+
+  /* ONBOARDING / API KEY SCREEN */
+  #screen-apikey { position: fixed; inset: 0; background: var(--bg); z-index: 300; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 28px max(32px, calc(env(safe-area-inset-bottom) + 20px)); }
+  .onboard-glow { width: 80px; height: 80px; border-radius: 24px; background: var(--accent-glow); border: 1px solid rgba(124,106,247,0.4); display: flex; align-items: center; justify-content: center; font-size: 38px; margin-bottom: 28px; }
+  .onboard-title { font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 800; text-align: center; margin-bottom: 8px; }
+  .onboard-sub { font-size: 14px; color: var(--muted); text-align: center; line-height: 1.6; margin-bottom: 32px; }
+  .key-input-wrap { position: relative; width: 100%; margin-bottom: 12px; }
+  .key-input-wrap input { padding-right: 48px; font-family: 'DM Mono', monospace, 'DM Sans', sans-serif; font-size: 13px; letter-spacing: .3px; }
+  .key-toggle { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 4px; }
+  .onboard-hint { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.5; margin-bottom: 28px; }
+  .onboard-hint a { color: var(--accent2); text-decoration: none; }
+  .key-status { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 10px 14px; border-radius: var(--radius-sm); margin-bottom: 12px; }
+  .key-status.ok { background: rgba(74,222,128,0.1); color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
+  .key-status.err { background: rgba(248,113,113,0.1); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+
+  /* SETTINGS NAV ITEM */
+  .key-indicator { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; margin-left: 2px; vertical-align: middle; }
+  .key-indicator.missing { background: var(--red); }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- MAIN PAGES -->
+  <div class="page active" id="page-decks">
+    <div class="page-header">
+      <div class="page-title">Lernkarten 📚</div>
+      <div class="page-subtitle">Wähle ein Deck zum Lernen</div>
+    </div>
+    <div id="deck-list" class="deck-grid"></div>
+    <button class="add-deck-btn" onclick="openNewDeck()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Neues Deck erstellen
+    </button>
+  </div>
+
+  <div class="page" id="page-import">
+    <div class="page-header">
+      <div class="page-title">KI-Import ✨</div>
+      <div class="page-subtitle">Lade Folien oder Texte hoch</div>
+    </div>
+    <div class="api-note" id="import-api-note" onclick="showApiKeyScreen(false)" style="cursor:pointer;">
+      💡 Die KI analysiert deine Dateien und erstellt automatisch Karteikarten. <span id="key-note-text">Tippe hier um deinen API-Key einzurichten →</span>
+    </div>
+    <div class="import-section">
+      <div class="upload-zone" onclick="document.getElementById('file-input').click()">
+        <div class="upload-icon">📄</div>
+        <div class="upload-text">Datei hochladen</div>
+        <div class="upload-sub">PDF, Bild, TXT · Vorlesungsfolien, Mitschriften</div>
+      </div>
+      <input type="file" id="file-input" accept=".pdf,.txt,.png,.jpg,.jpeg,.webp" onchange="handleFileUpload(this)">
+      <div id="analyzing-state" style="display:none; margin-top:14px;">
+        <div class="analyzing-box">
+          <div class="spinner"></div>
+          <div class="analyzing-text">KI analysiert Datei…<span id="analyze-status">Wichtige Begriffe werden extrahiert</span></div>
+        </div>
+      </div>
+      <div id="preview-state" style="display:none; margin-top:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div style="font-family:'Syne',sans-serif; font-size:15px; font-weight:600;">Vorschau (<span id="preview-count">0</span> Karten)</div>
+          <button onclick="regenerateCards()" style="background:none;border:none;color:var(--accent2);font-size:13px;cursor:pointer;">↻ Neu</button>
+        </div>
+        <div id="preview-cards" class="preview-cards"></div>
+        <div class="field" style="margin-top:14px;">
+          <label>Deck auswählen oder neu erstellen</label>
+          <select id="import-deck-select" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;font-size:15px;padding:12px 14px;width:100%;outline:none;">
+            <option value="__new__">+ Neues Deck erstellen</option>
+          </select>
+        </div>
+        <div id="new-deck-name-field" class="field">
+          <label>Name des neuen Decks</label>
+          <input type="text" id="import-new-deck-name" placeholder="z.B. BWL Grundlagen">
+        </div>
+        <button class="btn btn-primary" onclick="importCards()">Karten importieren</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-cards">
+    <div class="page-header">
+      <div class="page-title">Karten verwalten</div>
+      <div class="page-subtitle" id="cards-subtitle">Alle Karten</div>
+    </div>
+    <div class="segment">
+      <button class="seg-btn active" onclick="setCardFilter('all', this)">Alle</button>
+      <button class="seg-btn" onclick="setCardFilter('deck', this)">Nach Deck</button>
+    </div>
+    <div id="deck-filter" style="display:none; padding:0 20px 12px;">
+      <select id="deck-filter-select" onchange="renderCardsList()" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;padding:10px 12px;width:100%;outline:none;"></select>
+    </div>
+    <div id="cards-list" class="cards-list"></div>
+    <div style="padding: 0 20px 20px;">
+      <button class="btn btn-primary" onclick="openAddCard()">+ Neue Karte</button>
+    </div>
+  </div>
+
+  <!-- NAV -->
+  <nav>
+    <button class="nav-btn active" onclick="showPage('decks', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      Decks
+    </button>
+    <button class="nav-btn" onclick="showPage('import', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+      KI-Import
+    </button>
+    <button class="nav-btn" onclick="showPage('cards', this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      Karten
+    </button>
+    <button class="nav-btn" onclick="showApiKeyScreen(true)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      API-Key <span id="key-dot" class="key-indicator missing"></span>
+    </button>
+  </nav>
+</div>
+
+<!-- LEARN VIEW (fullscreen) -->
+<div id="learn-view">
+  <div class="learn-header">
+    <button class="back-btn" onclick="exitLearn()">← Zurück</button>
+    <div class="learn-title" id="learn-deck-title"></div>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="learn-progress" style="width:0%"></div></div>
+  <div class="card-counter" id="card-counter"></div>
+
+  <div id="learn-card-area" class="card-area">
+    <div class="flashcard-wrap">
+      <div class="flashcard" id="the-card" onclick="flipCard()">
+        <div class="card-face front">
+          <div class="card-label">Frage</div>
+          <div class="card-text" id="card-question"></div>
+          <div class="card-tap-hint">Tippen zum Umdrehen</div>
+        </div>
+        <div class="card-face back">
+          <div class="card-label">Antwort</div>
+          <div class="card-text" id="card-answer"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="answer-btns" id="answer-btns" style="display:none;">
+    <button class="ans-btn ans-btn-wrong" onclick="rateCard('wrong')"><span>✗</span>Falsch</button>
+    <button class="ans-btn ans-btn-hard" onclick="rateCard('hard')"><span>~</span>Schwer</button>
+    <button class="ans-btn ans-btn-easy" onclick="rateCard('easy')"><span>✓</span>Gut</button>
+  </div>
+  <div id="done-area" style="display:none; flex:1; flex-direction:column;">
+    <div class="done-screen">
+      <div class="done-emoji" id="done-emoji">🎉</div>
+      <div class="done-title">Runde abgeschlossen!</div>
+      <div class="done-sub" id="done-sub"></div>
+      <div class="done-stats">
+        <div class="done-stat"><div class="done-stat-n" id="stat-easy" style="color:var(--green)">0</div><div class="done-stat-l">Gut</div></div>
+        <div class="done-stat"><div class="done-stat-n" id="stat-hard" style="color:var(--amber)">0</div><div class="done-stat-l">Schwer</div></div>
+        <div class="done-stat"><div class="done-stat-n" id="stat-wrong" style="color:var(--red)">0</div><div class="done-stat-l">Falsch</div></div>
+      </div>
+      <button class="btn btn-primary" onclick="restartLearn()">Nochmal lernen</button>
+      <button class="btn btn-secondary" onclick="exitLearn()">Zurück zu Decks</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<!-- New Deck Modal -->
+<div class="modal-overlay modal-hidden" id="modal-new-deck" onclick="closeModalByOverlay(event,'modal-new-deck')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Neues Deck</div>
+    <div class="field"><label>Name</label><input type="text" id="new-deck-name" placeholder="z.B. Statistik I"></div>
+    <div class="field"><label>Emoji</label><input type="text" id="new-deck-emoji" placeholder="📚" maxlength="2"></div>
+    <button class="btn btn-primary" onclick="createDeck()">Erstellen</button>
+    <button class="btn btn-secondary" onclick="closeModal('modal-new-deck')">Abbrechen</button>
+  </div>
+</div>
+
+<!-- Add/Edit Card Modal -->
+<div class="modal-overlay modal-hidden" id="modal-card" onclick="closeModalByOverlay(event,'modal-card')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modal-card-title">Neue Karte</div>
+    <div class="field"><label>Deck</label>
+      <select id="card-deck-select" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'DM Sans',sans-serif;font-size:15px;padding:12px 14px;width:100%;outline:none;"></select>
+    </div>
+    <div class="field"><label>Frage / Begriff</label><input type="text" id="card-question-input" placeholder="Was ist...?"></div>
+    <div class="field"><label>Antwort / Erklärung</label><textarea id="card-answer-input" placeholder="Die Antwort..."></textarea></div>
+    <input type="hidden" id="editing-card-id">
+    <button class="btn btn-primary" onclick="saveCard()">Speichern</button>
+    <button class="btn btn-secondary" onclick="closeModal('modal-card')">Abbrechen</button>
+    <button class="btn btn-danger" id="delete-card-btn" onclick="deleteEditingCard()" style="display:none;">Karte löschen</button>
+  </div>
+</div>
+
+<!-- Deck Options Modal -->
+<div class="modal-overlay modal-hidden" id="modal-deck-opts" onclick="closeModalByOverlay(event,'modal-deck-opts')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="deck-opts-title">Deck</div>
+    <button class="btn btn-primary" onclick="startLearnFromModal()">▶ Lernen starten</button>
+    <button class="btn btn-secondary" onclick="addCardToDeck()">+ Karte hinzufügen</button>
+    <button class="btn btn-danger" onclick="deleteDeckConfirm()">Deck löschen</button>
+    <button class="btn btn-secondary" onclick="closeModal('modal-deck-opts')">Abbrechen</button>
+  </div>
+</div>
+
+
+<!-- API KEY SCREEN -->
+<div id="screen-apikey" style="display:none; position:fixed; inset:0; background:var(--bg); z-index:300; flex-direction:column; align-items:center; justify-content:center; padding:max(48px,env(safe-area-inset-top)) 28px max(32px,env(safe-area-inset-bottom)); overflow-y:auto;">
+  <div style="width:80px;height:80px;border-radius:24px;background:var(--accent-glow);border:1px solid rgba(124,106,247,0.4);display:flex;align-items:center;justify-content:center;font-size:38px;margin-bottom:24px;flex-shrink:0;">&#x1F511;</div>
+  <div style="font-family:Syne,sans-serif;font-size:26px;font-weight:800;text-align:center;margin-bottom:8px;">API-Key einrichten</div>
+  <div style="font-size:14px;color:var(--muted);text-align:center;line-height:1.6;margin-bottom:24px;">Fuer den KI-Import brauchst du einen kostenlosen Anthropic API-Key. 3 einfache Schritte:</div>
+
+  <div style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:10px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+      <div style="width:28px;height:28px;border-radius:50%;background:var(--accent-glow);border:1px solid var(--accent);display:flex;align-items:center;justify-content:center;font-family:Syne,sans-serif;font-weight:700;font-size:13px;color:var(--accent2);flex-shrink:0;">1</div>
+      <div style="font-family:Syne,sans-serif;font-weight:600;font-size:14px;">Account erstellen &amp; Key generieren</div>
+    </div>
+    <button onclick="openAnthropicConsole()" style="width:100%;padding:13px;border-radius:var(--radius-sm);border:none;background:var(--accent);color:#fff;font-family:Syne,sans-serif;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      Anthropic Console oeffnen
+    </button>
+    <div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5;">Auf der Seite einloggen/registrieren &rarr; &quot;Create Key&quot; klicken &rarr; Key kopieren</div>
+  </div>
+
+  <div style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:10px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+      <div style="width:28px;height:28px;border-radius:50%;background:var(--accent-glow);border:1px solid var(--accent);display:flex;align-items:center;justify-content:center;font-family:Syne,sans-serif;font-weight:700;font-size:13px;color:var(--accent2);flex-shrink:0;">2</div>
+      <div style="font-family:Syne,sans-serif;font-weight:600;font-size:14px;">Key hier einfuegen</div>
+    </div>
+    <div style="position:relative;width:100%;">
+      <input type="password" id="apikey-input" placeholder="sk-ant-api03-..." autocomplete="off" autocorrect="off" spellcheck="false" style="padding-right:110px;font-size:13px;letter-spacing:.3px;">
+      <div style="position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;gap:4px;">
+        <button id="key-toggle-btn" onclick="toggleKeyVisibility()" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:14px;cursor:pointer;padding:5px 8px;">&#x1F441;</button>
+        <button onclick="pasteKey()" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--accent2);font-size:11px;font-family:Syne,sans-serif;font-weight:600;cursor:pointer;padding:5px 8px;">Einfuegen</button>
+      </div>
+    </div>
+    <div id="key-status-box" style="display:none;width:100%;align-items:center;gap:8px;font-size:12px;padding:8px 12px;border-radius:var(--radius-sm);margin-top:8px;"></div>
+  </div>
+
+  <div style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:20px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+      <div style="width:28px;height:28px;border-radius:50%;background:var(--accent-glow);border:1px solid var(--accent);display:flex;align-items:center;justify-content:center;font-family:Syne,sans-serif;font-weight:700;font-size:13px;color:var(--accent2);flex-shrink:0;">3</div>
+      <div style="font-family:Syne,sans-serif;font-weight:600;font-size:14px;">Fertig!</div>
+    </div>
+    <button class="btn btn-primary" onclick="saveApiKey()" style="margin:0;">Key speichern &amp; loslegen</button>
+  </div>
+
+  <div style="font-size:11px;color:var(--muted);text-align:center;line-height:1.6;margin-bottom:16px;">&#x1F512; Key wird nur lokal gespeichert und nie hochgeladen.</div>
+  <button class="btn btn-secondary" id="apikey-skip-btn" onclick="skipApiKey()">Ueberspringen</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── API KEY ──────────────────────────────────────────────────────────────────
+function getApiKey() { return localStorage.getItem('lk_apikey') || ''; }
+function setApiKey(k) { localStorage.setItem('lk_apikey', k); }
+
+function openAnthropicConsole() {
+  window.open('https://console.anthropic.com/settings/keys', '_blank');
+}
+
+async function pasteKey() {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text && text.startsWith('sk-')) {
+      document.getElementById('apikey-input').value = text;
+      showKeyStatus('Key eingefuegt!', true);
+    } else {
+      document.getElementById('apikey-input').focus();
+      showToast('Tipp: Druecke lange auf das Eingabefeld zum Einfuegen');
+    }
+  } catch(e) {
+    document.getElementById('apikey-input').focus();
+    showToast('Druecke lange auf das Textfeld um einzufuegen');
+  }
+}
+
+function toggleKeyVisibility() {
+  const inp = document.getElementById('apikey-input');
+  const btn = document.getElementById('key-toggle-btn');
+  if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
+  else { inp.type = 'password'; btn.textContent = '👁'; }
+}
+
+function showApiKeyScreen(isSettings) {
+  const scr = document.getElementById('screen-apikey');
+  scr.style.display = 'flex';
+  document.getElementById('apikey-input').value = getApiKey();
+  document.getElementById('apikey-skip-btn').style.display = isSettings ? 'block' : (getApiKey() ? 'block' : 'none');
+  document.getElementById('key-status-box').style.display = 'none';
+}
+
+function skipApiKey() {
+  document.getElementById('screen-apikey').style.display = 'none';
+}
+
+function saveApiKey() {
+  const k = document.getElementById('apikey-input').value.trim();
+  if (!k) { showKeyStatus('Bitte einen Key eingeben', false); return; }
+  if (!k.startsWith('sk-ant-')) { showKeyStatus('Key muss mit sk-ant- beginnen', false); return; }
+  setApiKey(k);
+  updateKeyIndicator();
+  document.getElementById('screen-apikey').style.display = 'none';
+  showToast('API-Key gespeichert ✓');
+}
+
+function showKeyStatus(msg, ok) {
+  const box = document.getElementById('key-status-box');
+  box.style.display = 'flex';
+  box.className = 'key-status ' + (ok ? 'ok' : 'err');
+  box.textContent = (ok ? '✓ ' : '✗ ') + msg;
+}
+
+function updateKeyIndicator() {
+  const ind = document.getElementById('key-dot');
+  if (!ind) return;
+  ind.className = 'key-indicator' + (getApiKey() ? '' : ' missing');
+}
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let state = {
+  decks: [],
+  cards: [],
+  activeDeckId: null,
+  pendingImportCards: [],
+  pendingImportFile: null,
+  cardFilter: 'all'
+};
+
+function loadState() {
+  try {
+    const s = localStorage.getItem('lernkarten_v2');
+    if (s) state = { ...state, ...JSON.parse(s) };
+  } catch(e) {}
+  if (!state.decks.length) {
+    state.decks = [
+      { id: uid(), name: 'Demo: BWL', emoji: '💼', created: Date.now() }
+    ];
+    state.cards = [
+      { id: uid(), deckId: state.decks[0].id, q: 'Was ist das BIP?', a: 'Das Bruttoinlandsprodukt (BIP) misst den Gesamtwert aller Waren und Dienstleistungen, die in einem Land innerhalb eines Jahres produziert werden.', ease: 2.5, reps: 0 },
+      { id: uid(), deckId: state.decks[0].id, q: 'Was versteht man unter Opportunitätskosten?', a: 'Der entgangene Nutzen der besten nicht gewählten Alternative – also was man aufgibt, wenn man sich für eine Option entscheidet.', ease: 2.5, reps: 0 },
+      { id: uid(), deckId: state.decks[0].id, q: 'Was ist ein natürliches Monopol?', a: 'Ein Markt, in dem ein einziges Unternehmen die gesamte Nachfrage günstiger bedienen kann als mehrere Anbieter, typischerweise wegen hoher Fixkosten.', ease: 2.5, reps: 0 },
+    ];
+    save();
+  }
+}
+
+function save() { localStorage.setItem('lernkarten_v2', JSON.stringify(state)); }
+function uid() { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+
+// ─── NAV ─────────────────────────────────────────────────────────────────────
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'decks') renderDecks();
+  if (name === 'cards') { renderCardsList(); renderDeckFilterSelect(); }
+  if (name === 'import') updateImportDeckSelect();
+}
+
+// ─── DECKS ────────────────────────────────────────────────────────────────────
+function renderDecks() {
+  const el = document.getElementById('deck-list');
+  if (!state.decks.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">📦</div><div class="empty-text">Noch keine Decks. Erstelle dein erstes!</div></div>';
+    return;
+  }
+  el.innerHTML = state.decks.map(d => {
+    const cards = state.cards.filter(c => c.deckId === d.id);
+    const learned = cards.filter(c => c.reps > 0).length;
+    const pct = cards.length ? Math.round(learned / cards.length * 100) : 0;
+    return `<div class="deck-card" onclick="openDeckOpts('${d.id}')">
+      <div class="deck-icon">${d.emoji || '📚'}</div>
+      <div class="deck-info">
+        <div class="deck-name">${esc(d.name)}</div>
+        <div class="deck-count">${cards.length} Karten · ${pct}% gelernt</div>
+        <div class="deck-progress"><div class="deck-progress-fill" style="width:${pct}%"></div></div>
+      </div>
+      <div class="deck-arrow">›</div>
+    </div>`;
+  }).join('');
+}
+
+function openNewDeck() {
+  document.getElementById('new-deck-name').value = '';
+  document.getElementById('new-deck-emoji').value = '';
+  openModal('modal-new-deck');
+  setTimeout(() => document.getElementById('new-deck-name').focus(), 300);
+}
+
+function createDeck() {
+  const name = document.getElementById('new-deck-name').value.trim();
+  if (!name) { showToast('Bitte einen Namen eingeben'); return; }
+  const emoji = document.getElementById('new-deck-emoji').value.trim() || '📚';
+  state.decks.push({ id: uid(), name, emoji, created: Date.now() });
+  save(); renderDecks(); closeModal('modal-new-deck');
+  showToast('Deck erstellt ✓');
+}
+
+let currentDeckOpts = null;
+function openDeckOpts(deckId) {
+  currentDeckOpts = deckId;
+  const d = state.decks.find(x => x.id === deckId);
+  document.getElementById('deck-opts-title').textContent = (d.emoji || '📚') + ' ' + d.name;
+  openModal('modal-deck-opts');
+}
+function startLearnFromModal() { closeModal('modal-deck-opts'); startLearn(currentDeckOpts); }
+function addCardToDeck() { closeModal('modal-deck-opts'); openAddCard(currentDeckOpts); }
+function deleteDeckConfirm() {
+  if (!confirm('Deck und alle Karten löschen?')) return;
+  state.cards = state.cards.filter(c => c.deckId !== currentDeckOpts);
+  state.decks = state.decks.filter(d => d.id !== currentDeckOpts);
+  save(); renderDecks(); closeModal('modal-deck-opts'); showToast('Deck gelöscht');
+}
+
+// ─── LEARN ────────────────────────────────────────────────────────────────────
+let learnQueue = [], learnIdx = 0, learnStats = { easy: 0, hard: 0, wrong: 0 }, isFlipped = false;
+
+function startLearn(deckId) {
+  const cards = state.cards.filter(c => c.deckId === deckId);
+  if (!cards.length) { showToast('Keine Karten in diesem Deck'); return; }
+  const d = state.decks.find(x => x.id === deckId);
+  state.activeDeckId = deckId;
+  learnQueue = shuffle([...cards]);
+  learnIdx = 0;
+  learnStats = { easy: 0, hard: 0, wrong: 0 };
+  document.getElementById('learn-deck-title').textContent = d.name;
+  document.getElementById('learn-view').classList.add('active');
+  document.getElementById('done-area').style.display = 'none';
+  document.getElementById('learn-card-area').style.display = 'flex';
+  document.getElementById('answer-btns').style.display = 'none';
+  showLearnCard();
+}
+
+function showLearnCard() {
+  if (learnIdx >= learnQueue.length) { showDone(); return; }
+  const card = learnQueue[learnIdx];
+  const pct = Math.round(learnIdx / learnQueue.length * 100);
+  document.getElementById('learn-progress').style.width = pct + '%';
+  document.getElementById('card-counter').textContent = (learnIdx + 1) + ' / ' + learnQueue.length;
+  document.getElementById('card-question').textContent = card.q;
+  document.getElementById('card-answer').textContent = card.a;
+  isFlipped = false;
+  const fc = document.getElementById('the-card');
+  fc.classList.remove('flipped');
+  document.getElementById('answer-btns').style.display = 'none';
+}
+
+function flipCard() {
+  if (isFlipped) return;
+  isFlipped = true;
+  document.getElementById('the-card').classList.add('flipped');
+  setTimeout(() => { document.getElementById('answer-btns').style.display = 'flex'; }, 200);
+}
+
+function rateCard(rating) {
+  learnStats[rating]++;
+  const card = learnQueue[learnIdx];
+  card.reps = (card.reps || 0) + 1;
+  if (rating === 'wrong') learnQueue.push(card);
+  // update in state
+  const sc = state.cards.find(c => c.id === card.id);
+  if (sc) { sc.reps = card.reps; }
+  save();
+  learnIdx++;
+  if (learnIdx < learnQueue.length) showLearnCard();
+  else showDone();
+}
+
+function showDone() {
+  document.getElementById('learn-card-area').style.display = 'none';
+  document.getElementById('answer-btns').style.display = 'none';
+  document.getElementById('done-area').style.display = 'flex';
+  document.getElementById('learn-progress').style.width = '100%';
+  document.getElementById('stat-easy').textContent = learnStats.easy;
+  document.getElementById('stat-hard').textContent = learnStats.hard;
+  document.getElementById('stat-wrong').textContent = learnStats.wrong;
+  const total = learnStats.easy + learnStats.hard + learnStats.wrong;
+  const pct = total ? Math.round(learnStats.easy / total * 100) : 0;
+  document.getElementById('done-emoji').textContent = pct >= 80 ? '🎉' : pct >= 50 ? '💪' : '📖';
+  document.getElementById('done-sub').textContent = pct + '% richtig beantwortet. ' + (pct >= 80 ? 'Sehr gut!' : 'Übe weiter!');
+}
+
+function restartLearn() {
+  document.getElementById('done-area').style.display = 'none';
+  startLearn(state.activeDeckId);
+}
+
+function exitLearn() { document.getElementById('learn-view').classList.remove('active'); renderDecks(); }
+
+// ─── CARDS MANAGEMENT ─────────────────────────────────────────────────────────
+let cardFilterMode = 'all';
+function setCardFilter(mode, btn) {
+  cardFilterMode = mode;
+  document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('deck-filter').style.display = mode === 'deck' ? 'block' : 'none';
+  renderCardsList();
+}
+
+function renderDeckFilterSelect() {
+  const sel = document.getElementById('deck-filter-select');
+  sel.innerHTML = state.decks.map(d => `<option value="${d.id}">${esc(d.emoji || '📚')} ${esc(d.name)}</option>`).join('');
+}
+
+function renderCardsList() {
+  let cards = state.cards;
+  if (cardFilterMode === 'deck') {
+    const deckId = document.getElementById('deck-filter-select')?.value;
+    if (deckId) cards = cards.filter(c => c.deckId === deckId);
+  }
+  document.getElementById('cards-subtitle').textContent = cards.length + ' Karten';
+  const el = document.getElementById('cards-list');
+  if (!cards.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">🃏</div><div class="empty-text">Noch keine Karten vorhanden</div></div>';
+    return;
+  }
+  el.innerHTML = cards.map(c => {
+    const deck = state.decks.find(d => d.id === c.deckId);
+    return `<div class="card-item" onclick="openEditCard('${c.id}')">
+      <div class="card-item-content">
+        <div class="card-item-q">${esc(c.q)}</div>
+        <div class="card-item-a">${esc(c.a)} · ${deck ? esc(deck.name) : 'Unbekannt'}</div>
+      </div>
+      <button class="card-item-del" onclick="event.stopPropagation();deleteCard('${c.id}')">×</button>
+    </div>`;
+  }).join('');
+}
+
+function openAddCard(deckId) {
+  populateDeckSelect('card-deck-select', deckId);
+  document.getElementById('modal-card-title').textContent = 'Neue Karte';
+  document.getElementById('card-question-input').value = '';
+  document.getElementById('card-answer-input').value = '';
+  document.getElementById('editing-card-id').value = '';
+  document.getElementById('delete-card-btn').style.display = 'none';
+  openModal('modal-card');
+  setTimeout(() => document.getElementById('card-question-input').focus(), 300);
+}
+
+function openEditCard(id) {
+  const card = state.cards.find(c => c.id === id);
+  if (!card) return;
+  populateDeckSelect('card-deck-select', card.deckId);
+  document.getElementById('modal-card-title').textContent = 'Karte bearbeiten';
+  document.getElementById('card-question-input').value = card.q;
+  document.getElementById('card-answer-input').value = card.a;
+  document.getElementById('editing-card-id').value = id;
+  document.getElementById('delete-card-btn').style.display = 'block';
+  openModal('modal-card');
+}
+
+function saveCard() {
+  const q = document.getElementById('card-question-input').value.trim();
+  const a = document.getElementById('card-answer-input').value.trim();
+  const deckId = document.getElementById('card-deck-select').value;
+  if (!q || !a) { showToast('Frage und Antwort ausfüllen'); return; }
+  if (!deckId) { showToast('Deck auswählen'); return; }
+  const editId = document.getElementById('editing-card-id').value;
+  if (editId) {
+    const card = state.cards.find(c => c.id === editId);
+    if (card) { card.q = q; card.a = a; card.deckId = deckId; }
+  } else {
+    state.cards.push({ id: uid(), deckId, q, a, ease: 2.5, reps: 0 });
+  }
+  save(); closeModal('modal-card'); renderCardsList(); renderDecks();
+  showToast(editId ? 'Karte gespeichert ✓' : 'Karte hinzugefügt ✓');
+}
+
+function deleteEditingCard() {
+  const id = document.getElementById('editing-card-id').value;
+  if (!id) return;
+  deleteCard(id);
+  closeModal('modal-card');
+}
+
+function deleteCard(id) {
+  state.cards = state.cards.filter(c => c.id !== id);
+  save(); renderCardsList(); renderDecks(); showToast('Karte gelöscht');
+}
+
+function populateDeckSelect(selId, selectedId) {
+  const sel = document.getElementById(selId);
+  sel.innerHTML = state.decks.map(d =>
+    `<option value="${d.id}" ${d.id === selectedId ? 'selected' : ''}>${esc(d.emoji || '📚')} ${esc(d.name)}</option>`
+  ).join('');
+}
+
+// ─── KI-IMPORT ────────────────────────────────────────────────────────────────
+let lastFileContent = null, lastFileName = '';
+
+async function handleFileUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  if (!getApiKey()) { showApiKeyScreen(false); showToast('Bitte erst API-Key eingeben'); return; }
+  lastFileName = file.name;
+  document.getElementById('analyzing-state').style.display = 'block';
+  document.getElementById('preview-state').style.display = 'none';
+  document.getElementById('analyze-status').textContent = 'Datei wird gelesen…';
+
+  try {
+    let content = '';
+    let messageContent = [];
+
+    if (file.type === 'text/plain') {
+      content = await readAsText(file);
+      lastFileContent = content;
+      messageContent = [{ type: 'text', text: buildPrompt(content, lastFileName) }];
+    } else if (file.type === 'application/pdf' || file.type.startsWith('image/')) {
+      const b64 = await readAsBase64(file);
+      lastFileContent = b64;
+      const mediaType = file.type === 'application/pdf' ? 'application/pdf' : file.type;
+      document.getElementById('analyze-status').textContent = 'Datei wird analysiert…';
+      if (file.type === 'application/pdf') {
+        messageContent = [
+          { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b64 } },
+          { type: 'text', text: buildPromptShort() }
+        ];
+      } else {
+        messageContent = [
+          { type: 'image', source: { type: 'base64', media_type: mediaType, data: b64 } },
+          { type: 'text', text: buildPromptShort() }
+        ];
+      }
+    } else {
+      showToast('Dateiformat nicht unterstützt'); return;
+    }
+
+    document.getElementById('analyze-status').textContent = 'KI extrahiert Begriffe…';
+    const cards = await callClaude(messageContent);
+    state.pendingImportCards = cards;
+    showPreview(cards);
+  } catch(e) {
+    document.getElementById('analyzing-state').style.display = 'none';
+    showToast('Fehler: ' + e.message);
+  }
+  input.value = '';
+}
+
+function buildPrompt(text, filename) {
+  return `Analysiere den folgenden Text aus der Datei "${filename}" und extrahiere die 10-20 wichtigsten Fachbegriffe, Konzepte oder Lernziele.
+
+Erstelle Karteikarten im JSON-Format. Antworte NUR mit einem gültigen JSON-Array, kein Text davor oder danach:
+[{"q": "Frage/Begriff", "a": "Antwort/Erklärung"}]
+
+Text:
+${text.slice(0, 8000)}`;
+}
+
+function buildPromptShort() {
+  return `Analysiere dieses Dokument/Bild und extrahiere die 10-20 wichtigsten Fachbegriffe, Konzepte oder Lernziele.
+
+Erstelle Karteikarten im JSON-Format. Antworte NUR mit einem gültigen JSON-Array:
+[{"q": "Frage/Begriff", "a": "Antwort/Erklärung"}]`;
+}
+
+async function callClaude(messageContent) {
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': getApiKey(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 2000,
+      messages: [{ role: 'user', content: messageContent }]
+    })
+  });
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.error?.message || 'API-Fehler ' + resp.status);
+  }
+  const data = await resp.json();
+  const text = data.content.map(b => b.text || '').join('');
+  const cleaned = text.replace(/```json|```/g, '').trim();
+  const start = cleaned.indexOf('['), end = cleaned.lastIndexOf(']');
+  if (start === -1 || end === -1) throw new Error('Kein gültiges JSON erhalten');
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
+
+function showPreview(cards) {
+  document.getElementById('analyzing-state').style.display = 'none';
+  document.getElementById('preview-count').textContent = cards.length;
+  document.getElementById('preview-cards').innerHTML = cards.map((c, i) =>
+    `<div class="preview-card"><div class="preview-q">${esc(c.q)}</div><div class="preview-a">${esc(c.a)}</div></div>`
+  ).join('');
+  updateImportDeckSelect();
+  document.getElementById('preview-state').style.display = 'block';
+}
+
+async function regenerateCards() {
+  if (!lastFileContent) return;
+  document.getElementById('analyzing-state').style.display = 'block';
+  document.getElementById('preview-state').style.display = 'none';
+  document.getElementById('analyze-status').textContent = 'Andere Karten werden generiert…';
+  try {
+    const messageContent = [{ type: 'text', text: buildPrompt(lastFileContent, lastFileName) + '\n\nGeneriere andere/neue Karten als beim letzten Mal.' }];
+    const cards = await callClaude(messageContent);
+    state.pendingImportCards = cards;
+    showPreview(cards);
+  } catch(e) { showToast('Fehler: ' + e.message); document.getElementById('analyzing-state').style.display = 'none'; }
+}
+
+function updateImportDeckSelect() {
+  const sel = document.getElementById('import-deck-select');
+  sel.innerHTML = '<option value="__new__">+ Neues Deck erstellen</option>' +
+    state.decks.map(d => `<option value="${d.id}">${esc(d.emoji || '📚')} ${esc(d.name)}</option>`).join('');
+  sel.onchange = () => {
+    document.getElementById('new-deck-name-field').style.display = sel.value === '__new__' ? 'block' : 'none';
+  };
+  document.getElementById('new-deck-name-field').style.display = 'block';
+}
+
+function importCards() {
+  if (!state.pendingImportCards.length) { showToast('Keine Karten vorhanden'); return; }
+  const sel = document.getElementById('import-deck-select');
+  let deckId = sel.value;
+  if (deckId === '__new__') {
+    const name = document.getElementById('import-new-deck-name').value.trim();
+    if (!name) { showToast('Deck-Namen eingeben'); return; }
+    const newDeck = { id: uid(), name, emoji: '📄', created: Date.now() };
+    state.decks.push(newDeck);
+    deckId = newDeck.id;
+  }
+  state.pendingImportCards.forEach(c => {
+    if (c.q && c.a) state.cards.push({ id: uid(), deckId, q: c.q, a: c.a, ease: 2.5, reps: 0 });
+  });
+  save();
+  document.getElementById('preview-state').style.display = 'none';
+  state.pendingImportCards = [];
+  showToast(state.pendingImportCards.length + ' Karten importiert ✓');
+  showToast('Karten importiert ✓');
+  showPage('decks', document.querySelector('.nav-btn'));
+}
+
+// ─── MODAL HELPERS ────────────────────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.remove('modal-hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('modal-hidden'); }
+function closeModalByOverlay(e, id) { if (e.target === e.currentTarget) closeModal(id); }
+
+// ─── UTILS ────────────────────────────────────────────────────────────────────
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+function readAsText(f) { return new Promise((res,rej) => { const r = new FileReader(); r.onload = e => res(e.target.result); r.onerror = rej; r.readAsText(f, 'utf-8'); }); }
+function readAsBase64(f) { return new Promise((res,rej) => { const r = new FileReader(); r.onload = e => res(e.target.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(f); }); }
+
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+loadState();
+renderDecks();
+updateKeyIndicator();
+
+// Update import note
+const noteText = document.getElementById('key-note-text');
+if (noteText) {
+  if (getApiKey()) {
+    noteText.textContent = 'API-Key aktiv ✓ — Tippe zum Ändern';
+    document.getElementById('import-api-note').style.background = 'rgba(74,222,128,0.08)';
+    document.getElementById('import-api-note').style.borderColor = 'rgba(74,222,128,0.2)';
+    document.getElementById('import-api-note').style.color = 'var(--green)';
+  }
+}
+
+// Show key screen on first launch if no key set
+if (!getApiKey()) {
+  setTimeout(() => showApiKeyScreen(false), 400);
+}
+</script>
+</body>
+</html>
